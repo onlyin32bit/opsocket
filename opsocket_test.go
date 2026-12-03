@@ -3,12 +3,15 @@ package opsocket
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/gofiber/contrib/websocket"
-	"github.com/onlyin32bit/4t/internal/pkg/opsocket/protocol"
+	"github.com/gofiber/fiber/v2"
+	"github.com/onlyin32bit/opsocket/protocol"
 )
 
 type TestRequest struct {
@@ -105,26 +108,44 @@ func TestHandleRequestBadPayload(t *testing.T) {
 	s.HandleRequest(&Ctx{Socket: s.baseSocket, Conn: nil}, req)
 }
 
+func queuedClient(s *Socket, rooms ...string) *Client {
+	conn := &websocket.Conn{}
+	client := &Client{ID: "c", Ctx: context.Background(), conn: conn, rooms: make(map[string]struct{}), send: make(chan []byte, 8)}
+	for _, room := range rooms {
+		client.join(room)
+	}
+	s.clients[conn] = client
+	return client
+}
+
+func readQueuedEvent(t *testing.T, client *Client) protocol.EventMessage {
+	t.Helper()
+	select {
+	case frame := <-client.send:
+		var env protocol.Envelope
+		if err := json.Unmarshal(frame, &env); err != nil || env.Operation != protocol.OperationEvent {
+			t.Fatalf("queued frame is not an event: %s (%v)", frame, err)
+		}
+		var ev protocol.EventMessage
+		if err := json.Unmarshal(env.Data, &ev); err != nil {
+			t.Fatalf("failed to unmarshal event message: %v", err)
+		}
+		return ev
+	default:
+		t.Fatal("no event queued")
+	}
+	return protocol.EventMessage{}
+}
+
 func TestEmitEventEnqueuesBroadcast(t *testing.T) {
 	s := NewSocket()
+	client := queuedClient(s)
 
 	payload := map[string]string{"x": "y"}
 	s.EmitEvent("greeting", payload)
 
-	select {
-	case msg := <-s.broadcast:
-		if msg.envelope.Operation != protocol.OperationEvent {
-			t.Fatalf("expected OperationEvent, got %v", msg.envelope.Operation)
-		}
-		var ev protocol.EventMessage
-		if err := json.Unmarshal(msg.envelope.Data, &ev); err != nil {
-			t.Fatalf("failed to unmarshal event message: %v", err)
-		}
-		if ev.Event != "greeting" {
-			t.Fatalf("event name mismatch: %s", ev.Event)
-		}
-	default:
-		t.Fatalf("no broadcast message enqueued")
+	if ev := readQueuedEvent(t, client); ev.Event != "greeting" {
+		t.Fatalf("event name mismatch: %s", ev.Event)
 	}
 }
 
@@ -206,25 +227,58 @@ func TestIntegrationRequestWithMultipleControllers(t *testing.T) {
 
 func TestIntegrationBroadcastToAllClients(t *testing.T) {
 	s := NewSocket()
+	public := queuedClient(s, "public")
+	admin := queuedClient(s, "role:admin")
 
-	payload := map[string]string{"msg": "broadcast"}
-	s.EmitEvent("broadcast_test", payload)
-
-	select {
-	case msg := <-s.broadcast:
-		if msg.target != nil {
-			t.Fatalf("expected broadcast to all clients (nil target)")
-		}
-		if msg.envelope.Operation != protocol.OperationEvent {
-			t.Fatalf("expected OperationEvent")
-		}
-
-		var ev protocol.EventMessage
-		_ = json.Unmarshal(msg.envelope.Data, &ev)
-		if ev.Event != "broadcast_test" {
+	s.EmitEvent("broadcast_test", map[string]string{"msg": "broadcast"})
+	for _, client := range []*Client{public, admin} {
+		if ev := readQueuedEvent(t, client); ev.Event != "broadcast_test" {
 			t.Fatalf("event name mismatch")
 		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatalf("broadcast timeout")
+	}
+
+	s.EmitEventToRooms([]string{"public", "role:admin", "public"}, "Settings.Updated", nil)
+	for _, client := range []*Client{public, admin} {
+		ev := readQueuedEvent(t, client)
+		if ev.Event != "Settings.Updated" || len(ev.Data) != 0 {
+			t.Fatalf("unexpected room event %+v", ev)
+		}
+		if len(client.send) != 0 {
+			t.Fatal("multi-room event must be delivered once per client")
+		}
+	}
+}
+
+func TestAttachRejectsForeignOriginAndInvalidAuthentication(t *testing.T) {
+	newApp := func() *fiber.App {
+		app := fiber.New()
+		socket := NewSocket()
+		socket.AttachToFiberWithOptions(app, "/ws", AttachOptions{
+			AllowAnonymous:             true,
+			RejectAuthenticationErrors: true,
+			Authenticate: func(*fiber.Ctx) (Principal, error) {
+				return Principal{}, errors.New("expired session")
+			},
+		})
+		return app
+	}
+
+	foreign := httptest.NewRequest(http.MethodGet, "http://localhost:8090/ws", nil)
+	foreign.Header.Set("Origin", "https://evil.example")
+	response, err := newApp().Test(foreign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign origin returned %d, expected %d", response.StatusCode, http.StatusForbidden)
+	}
+
+	invalid := httptest.NewRequest(http.MethodGet, "http://localhost:8090/ws", nil)
+	response, err = newApp().Test(invalid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("invalid authentication returned %d, expected %d", response.StatusCode, http.StatusUnauthorized)
 	}
 }

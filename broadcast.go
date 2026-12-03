@@ -1,78 +1,73 @@
-// package opsocket
-
-// import (
-// 	"context"
-
-// 	"github.com/gofiber/contrib/websocket"
-// )
-
-// // target = nil -> broadcast to all clients
-// type broadcastMessage struct {
-// 	target  []*websocket.Conn
-// 	message OutgoingMessage
-// }
-
-// func (s *baseSocket) handleBroadcast() {
-//
-//	for msg := range s.broadcast {
-//		var conns []*websocket.Conn
-//		if msg.target == nil {
-//			s.clientsMutex.RLock()
-//			conns = make([]*websocket.Conn, 0, len(s.clients))
-//			for c := range s.clients {
-//				conns = append(conns, c)
-//			}
-//			s.clientsMutex.RUnlock()
 package opsocket
 
 import (
+	"context"
 	"encoding/json"
-	"log"
+	"fmt"
+	"log/slog"
+	"net"
+	"time"
 
 	"github.com/gofiber/contrib/websocket"
-	"github.com/onlyin32bit/4t/internal/pkg/opsocket/protocol"
+	"github.com/onlyin32bit/opsocket/protocol"
 )
 
-type broadcastMessage struct {
-	target   []*websocket.Conn
-	envelope protocol.Envelope
+// Fan-out queues frames instead of writing them directly. Each client has a
+// bounded queue and its own writer. Queue overflow or a timed-out write
+// disconnects that client without doing socket writes on the publisher's path.
+
+// encodeEvent marshals once per event; every recipient shares the frame.
+func encodeEvent(event string, data json.RawMessage) []byte {
+	em, _ := json.Marshal(protocol.EventMessage{Event: event, Data: data})
+	frame := make([]byte, 0, len(em)+16)
+	frame = fmt.Appendf(frame, `{"o":%d,"d":`, protocol.OperationEvent)
+	frame = append(frame, em...)
+	return append(frame, '}')
 }
 
-func (s *baseSocket) handleBroadcast() {
-	for msg := range s.broadcast {
-		var conns []*websocket.Conn
-		if msg.target == nil {
-			s.clientsMutex.RLock()
-			conns = make([]*websocket.Conn, 0, len(s.clients))
-			for c := range s.clients {
-				conns = append(conns, c)
-			}
-			s.clientsMutex.RUnlock()
-		} else {
-			conns = msg.target
+func (s *baseSocket) snapshotClients(matches func(*Client) bool) []*Client {
+	s.clientsMutex.RLock()
+	defer s.clientsMutex.RUnlock()
+	conns := make([]*Client, 0, len(s.clients))
+	for _, client := range s.clients {
+		if matches == nil || matches(client) {
+			conns = append(conns, client)
 		}
+	}
+	return conns
+}
 
-		for _, conn := range conns {
-			if err := s.writeJSON(conn, msg.envelope); err != nil {
-				log.Println("opsocket: broadcast write error, closing conn:", err)
-				s.closeClient(conn)
-			}
-		}
+func (s *baseSocket) fanOut(frame []byte, targets []*Client) {
+	for _, client := range targets {
+		_ = s.enqueue(client, frame)
 	}
 }
 
-func (s *baseSocket) emitBroadcast(envelope protocol.Envelope, target []*websocket.Conn) {
-	s.broadcast <- broadcastMessage{target: target, envelope: envelope}
-}
-
 func (s *baseSocket) EmitEvent(event string, data json.RawMessage) {
-	em := protocol.EventMessage{Event: event, Data: data}
-	b, _ := json.Marshal(em)
-	env := protocol.Envelope{Operation: protocol.OperationEvent, Data: json.RawMessage(b)}
-	s.emitBroadcast(env, nil)
+	targets := s.snapshotClients(nil)
+	s.debugf("⇢ event=%s room=* recipients=%d payload=%s", event, len(targets), lazyJSON(data))
+	s.fanOut(encodeEvent(event, data), targets)
 }
 
-func (s *baseSocket) emitTo(conn *websocket.Conn, event string, data interface{}) error {
+func (s *baseSocket) EmitEventToRoom(room, event string, data json.RawMessage) {
+	s.EmitEventToRooms([]string{room}, event, data)
+}
+
+// EmitEventToRooms delivers one copy to every client in any of rooms.
+func (s *baseSocket) EmitEventToRooms(rooms []string, event string, data json.RawMessage) {
+	targets := s.snapshotClients(func(client *Client) bool {
+		for _, room := range rooms {
+			if client.inRoom(room) {
+				return true
+			}
+		}
+		return false
+	})
+	s.debugf("⇢ event=%s rooms=%v recipients=%d payload=%s", event, rooms, len(targets), lazyJSON(data))
+	s.fanOut(encodeEvent(event, data), targets)
+}
+
+func (s *baseSocket) emitTo(client *Client, event string, data interface{}) error {
 	var dataRaw json.RawMessage
 	if data != nil {
 		b, err := json.Marshal(data)
@@ -81,8 +76,91 @@ func (s *baseSocket) emitTo(conn *websocket.Conn, event string, data interface{}
 		}
 		dataRaw = json.RawMessage(b)
 	}
-	em := protocol.EventMessage{Event: event, Data: dataRaw}
-	b, _ := json.Marshal(em)
-	env := protocol.Envelope{Operation: protocol.OperationEvent, Data: json.RawMessage(b)}
-	return s.writeJSON(conn, env)
+	clientID := "unknown"
+	if client != nil {
+		clientID = client.ID
+	}
+	s.debugf("⇢ event=%s client=%s payload=%s", event, clientID, lazyJSON(dataRaw))
+	return s.enqueue(client, encodeEvent(event, dataRaw))
+}
+
+// writeJSON queues v for the client's writer, preserving per-client order.
+func (s *baseSocket) writeJSON(client *Client, v interface{}) error {
+	frame, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.enqueue(client, frame)
+}
+
+// enqueue never blocks. Overflow disconnects only the slow client.
+func (s *baseSocket) enqueue(client *Client, frame []byte) error {
+	if client == nil {
+		return net.ErrClosed
+	}
+	client.lifecycle.Lock()
+	if client.closed || client.send == nil {
+		client.lifecycle.Unlock()
+		return net.ErrClosed
+	}
+	select {
+	case client.send <- frame:
+		client.lifecycle.Unlock()
+		return nil
+	default:
+	}
+	client.lifecycle.Unlock()
+	slog.WarnContext(context.Background(), "opsocket client send queue full; disconnecting slow client", "client", client.ID, "queue", cap(client.send))
+	s.closeClient(client)
+	return errSendQueueFull
+}
+
+var errSendQueueFull = &Error{Code: "SLOW_CLIENT", Message: "send queue full", Retryable: true}
+
+func (s *baseSocket) startWriter(client *Client) {
+	client.writerDone = make(chan struct{})
+	go s.writeLoop(client)
+}
+
+// writeLoop is the only goroutine writing data frames to the connection.
+func (s *baseSocket) writeLoop(client *Client) {
+	defer close(client.writerDone)
+	ticker := time.NewTicker(s.pingInterval())
+	defer ticker.Stop()
+	conn := client.conn
+	for {
+		select {
+		case <-client.Ctx.Done():
+			return
+		case frame := <-client.send:
+			_ = conn.SetWriteDeadline(time.Now().Add(s.writeTimeout()))
+			if err := conn.WriteMessage(websocket.TextMessage, frame); err != nil {
+				if client.Ctx.Err() == nil {
+					slog.WarnContext(context.Background(), "opsocket write failed; closing connection", "client", client.ID, "error", err)
+				}
+				s.closeClient(client)
+				return
+			}
+		case <-ticker.C:
+			// Protocol ping keeps the server read deadline alive; the
+			// application heartbeat lets browsers detect a dead link and
+			// track the server clock (browsers cannot see pings).
+			deadline := time.Now().Add(s.writeTimeout())
+			if err := conn.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
+				s.closeClient(client)
+				return
+			}
+			_ = conn.SetWriteDeadline(deadline)
+			if err := conn.WriteMessage(websocket.TextMessage, heartbeatFrame(0)); err != nil {
+				s.closeClient(client)
+				return
+			}
+		}
+	}
+}
+
+func heartbeatFrame(clientTime int64) []byte {
+	payload, _ := json.Marshal(protocol.HeartbeatPayload{ServerTime: time.Now().UnixMilli(), ClientTime: clientTime})
+	frame, _ := json.Marshal(protocol.Envelope{Operation: protocol.OperationHeartbeat, Data: payload})
+	return frame
 }
