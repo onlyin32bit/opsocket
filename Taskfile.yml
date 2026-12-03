@@ -1,0 +1,38 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  test:
+    desc: Set up Chromium and run all Go and browser checks
+    cmds:
+      - task: setup:e2e
+      - task: test:go
+      - task: run:e2e
+
+  test:go:
+    desc: Run Go tests with the race detector, then vet
+    cmds:
+      - PATH="$PWD/e2e/node_modules/.bin:$PATH" go test -mod=readonly -race -count=1 ./...
+      - go vet -mod=readonly ./...
+
+  test:e2e:
+    desc: Set up and run the Chromium suite with fresh TypeScript generation
+    cmds:
+      - task: setup:e2e
+      - task: run:e2e
+
+  setup:e2e:
+    desc: Install pinned E2E dependencies and Playwright Chromium
+    dir: e2e
+    cmds:
+      - npm ci --no-fund
+      - npm exec -- playwright install {{if eq .PLAYWRIGHT_WITH_DEPS "true"}}--with-deps {{end}}chromium
+
+  run:e2e:
+    internal: true
+    dir: e2e
+    cmds:
+      - npm test

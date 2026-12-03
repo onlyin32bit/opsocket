@@ -1,0 +1,34 @@
+name: CI
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.45.4
+      - name: Run Go and Chromium checks
+        env:
+          PLAYWRIGHT_WITH_DEPS: 'true'
+        run: |
+          "$(go env GOPATH)/bin/task" test

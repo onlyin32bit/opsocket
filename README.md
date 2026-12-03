@@ -1,0 +1,81 @@
+# opsocket
+
+`opsocket` gives Go services named request/response operations and live events over the same WebSocket. Register Go handlers once, then generate the TypeScript types for their inputs, outputs, and events. The library handles request IDs, structured errors, rooms, heartbeats, and bounded write queues.
+
+The current adapter targets Fiber v2 and requires Go 1.25 or newer. Room membership lives in one server process. The TypeScript generator emits types, not a client runtime; the browser code in [`e2e/`](e2e/) is a test fixture.
+
+Once a tagged release is available, add it to a Go module with `go get github.com/onlyin32bit/opsocket@latest`.
+
+## Quick start
+
+From a checkout, start the [hello example](examples/hello/main.go):
+
+```sh
+go run ./examples/hello
+```
+
+Open `http://127.0.0.1:8080` in two browser tabs. Paste this into the console in both tabs:
+
+```js
+const socket = new WebSocket('ws://127.0.0.1:8080/ws');
+socket.addEventListener('message', ({ data }) => console.log(JSON.parse(data)));
+```
+
+Once the greeting frame arrives, send a request from one tab:
+
+```js
+socket.send(JSON.stringify({
+  o: 3,
+  d: { requestId: '1', requestType: 'Hello.Say', requestData: { name: 'Ada' } },
+}));
+```
+
+Both tabs receive the `hello.greeted` event (`o: 2`). The calling tab also receives a response (`o: 4`) with `requestId: '1'` and the message `Hello, Ada!`.
+
+## Examples
+
+Start each example from the module root:
+
+| Example | Run | What it shows |
+| --- | --- | --- |
+| [Hello](examples/hello/main.go) | `go run ./examples/hello` | One Go operation, a reply, and a broadcast. |
+| [Rooms](examples/README.md#rooms) | `go run ./examples/rooms` | Join and leave public chat rooms, broadcast to one room, and return structured errors. |
+| [Scoreboard](examples/README.md#scoreboard) | `go run ./examples/board` | Cookie authentication, viewer and editor roles, reconnect snapshots, session revocation, and TypeScript generation. |
+
+## Generate TypeScript
+
+The same example registers the same Go handlers in generation mode. No server needs to be running:
+
+```sh
+go run ./examples/hello -generate > opsocket.gen.ts
+```
+
+```ts
+import type { OpsocketEvents, OpsocketOperations } from './opsocket.gen';
+
+type SayRequest = OpsocketOperations['Hello.Say']['request'];
+type SayResponse = OpsocketOperations['Hello.Say']['response'];
+type Greeted = OpsocketEvents['hello.greeted'];
+```
+
+In your own app, register a pointer to a controller with methods of the form `Method(*opsocket.Ctx, Request) (Response, error)` or `Method(*opsocket.Ctx, Request) error`. The namespace and method form the operation name. Pass the event payload types to `WriteTypeScript` via `TypeScriptSchema.Events`.
+
+The hello example allows anonymous connections. For a restricted endpoint, provide an `Authenticate` callback, leave `AllowAnonymous` false, and check permissions in the operation handlers. The upgrade is rejected if the callback is missing, returns an error, or returns a principal without a subject. See the [wire protocol](PROTOCOL.md) for frame shapes, delivery and reconnect behavior, and what the TypeScript generator supports.
+
+## Test locally
+
+Install [Task](https://taskfile.dev/), Go 1.25+, and Node.js 22+ with npm. Run:
+
+```sh
+task test
+```
+
+This installs the pinned browser test dependencies and Chromium, runs the Go race tests and vet, then regenerates the TypeScript contract, compiles it in strict mode, and runs the Chromium tests. Use `task test:go` or `task test:e2e` to run just one suite. On a supported Linux distribution without Chromium's system libraries, run `PLAYWRIGHT_WITH_DEPS=true task test` to install them as part of setup.
+
+## Release status
+
+This checkout is preparing for an initial release. See the [changelog](CHANGELOG.md) for the current scope and the [security policy](SECURITY.md) for private reporting.
+
+## License
+
+[Apache License 2.0](LICENSE), matching the original standalone `opsocket` project.

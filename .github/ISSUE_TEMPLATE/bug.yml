@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a problem with the Go server, TypeScript generator, or wire protocol.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Include your Go version and, if relevant, the browser or TypeScript version.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Share a minimal example or the sequence of operations and events. Remove credentials and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
