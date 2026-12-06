@@ -5,7 +5,6 @@ import (
 	"log"
 	"os"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/onlyin32bit/opsocket"
 )
 
@@ -17,16 +16,16 @@ type greeting struct {
 	Message string `json:"message"`
 }
 
-type hello struct {
-	socket *opsocket.Socket
-}
+type hello struct{}
 
-func (h *hello) Say(_ *opsocket.Ctx, req sayRequest) (greeting, error) {
+func (*hello) Say(ctx *opsocket.Ctx, req sayRequest) (greeting, error) {
 	if req.Name == "" {
 		return greeting{}, opsocket.NewError("NAME_REQUIRED", "name is required")
 	}
 	g := greeting{Message: "Hello, " + req.Name + "!"}
-	h.socket.EmitEvent("hello.greeted", g)
+	if err := ctx.Event(opsocket.NewEvent("hello.greeted", g)).ToAll().Publish(); err != nil {
+		return greeting{}, err
+	}
 	return g, nil
 }
 
@@ -35,8 +34,10 @@ func main() {
 	generate := flag.Bool("generate", false, "write the TypeScript contract to stdout and exit")
 	flag.Parse()
 
-	socket := opsocket.NewSocket()
-	if err := socket.RegisterRequestController("Hello", &hello{socket: socket}); err != nil {
+	cfg := opsocket.DefaultConfig()
+	cfg.AllowAnonymous = true
+	socket := opsocket.New(cfg)
+	if err := socket.Register("Hello", &hello{}); err != nil {
 		log.Fatal(err)
 	}
 	if *generate {
@@ -48,12 +49,7 @@ func main() {
 		return
 	}
 
-	app := fiber.New()
-	socket.AttachToFiber(app, "/ws")
-	app.Get("/", func(c *fiber.Ctx) error {
-		return c.SendString("opsocket quick start: open the browser console to connect to /ws")
-	})
-	if err := app.Listen(*addr); err != nil {
+	if err := socket.Listen(*addr); err != nil {
 		log.Fatal(err)
 	}
 }

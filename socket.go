@@ -141,14 +141,13 @@ func (s *baseSocket) closeClient(client *Client) {
 	s.clientsMutex.Unlock()
 }
 
-type Socket struct{ *baseSocket }
+type Socket struct {
+	*baseSocket
+	config Config
+}
 
 func NewSocket() *Socket {
-	bs := &baseSocket{
-		clients:     make(map[*websocket.Conn]*Client),
-		controllers: make(map[string]controllerType),
-	}
-	return &Socket{bs}
+	return New(DefaultConfig())
 }
 
 func (s *Socket) Use(middleware ...Middleware) { s.middleware = append(s.middleware, middleware...) }
