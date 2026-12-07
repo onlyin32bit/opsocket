@@ -2,7 +2,7 @@
 
 `opsocket` gives Go services named request/response operations and live events over the same WebSocket. Register Go handlers once, then generate the TypeScript types for their inputs, outputs, and events. The library handles request IDs, structured errors, rooms, heartbeats, and bounded write queues.
 
-The current adapter targets Fiber v2 and requires Go 1.25 or newer. Room membership lives in one server process. The TypeScript generator emits types, not a client runtime; the browser code in [`e2e/`](e2e/) is a test fixture.
+opsocket requires Go 1.25 or newer. Start a standalone server with `New`, `Register`, and `Listen`, or attach to an existing Fiber v2 app. Room membership lives in one server process. The TypeScript generator emits types, not a client runtime; the browser code in [`e2e/`](e2e/) is a test fixture.
 
 Once a tagged release is available, add it to a Go module with `go get github.com/onlyin32bit/opsocket@latest`.
 
@@ -14,7 +14,7 @@ From a checkout, start the [hello example](examples/hello/main.go):
 go run ./examples/hello
 ```
 
-Open `http://127.0.0.1:8080` in two browser tabs. Paste this into the console in both tabs:
+Open `http://127.0.0.1:8080` in two browser tabs to get the right origin for the WebSocket. The example only serves `/ws`, so the root page returns 404. Paste this into the console in both tabs:
 
 ```js
 const socket = new WebSocket('ws://127.0.0.1:8080/ws');
@@ -31,6 +31,15 @@ socket.send(JSON.stringify({
 ```
 
 Both tabs receive the `hello.greeted` event (`o: 2`). The calling tab also receives a response (`o: 4`) with `requestId: '1'` and the message `Hello, Ada!`.
+
+Inside a handler, select recipients and publish from its context:
+
+```go
+err := ctx.Event(opsocket.NewEvent("notice", opsocket.Map{"text": "saved"})).
+	ToSelf().ToRoom("editors").Publish()
+```
+
+Targets combine without duplicate deliveries. `ToID` takes a connection ID; use `ToAll` to broadcast, including to the caller. You can pass a struct instead of a map, or use `opsocket.TypedEvent(e)` if your event's `Json` method returns a concrete payload type.
 
 ## Examples
 
@@ -60,7 +69,7 @@ type Greeted = OpsocketEvents['hello.greeted'];
 
 In your own app, register a pointer to a controller with methods of the form `Method(*opsocket.Ctx, Request) (Response, error)` or `Method(*opsocket.Ctx, Request) error`. The namespace and method form the operation name. Pass the event payload types to `WriteTypeScript` via `TypeScriptSchema.Events`.
 
-The hello example allows anonymous connections. For a restricted endpoint, provide an `Authenticate` callback, leave `AllowAnonymous` false, and check permissions in the operation handlers. The upgrade is rejected if the callback is missing, returns an error, or returns a principal without a subject. See the [wire protocol](PROTOCOL.md) for frame shapes, delivery and reconnect behavior, and what the TypeScript generator supports.
+The standalone hello example opts into anonymous connections. For a restricted standalone endpoint, set `Config.Authenticate` and leave `AllowAnonymous` false. `Listen` refuses to start unless you choose one of those two options. Check operation permissions in the handlers. See the [wire protocol](PROTOCOL.md) for frame shapes, delivery and reconnect behavior, and what the TypeScript generator supports.
 
 ## Test locally
 
