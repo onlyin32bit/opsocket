@@ -1,0 +1,17 @@
+{
+	"name": "opsocket Documentation",
+	"short_name": "opsocket",
+	"description": "Documentation and Wire Protocol v1 reference for opsocket: named WebSocket operations, live events, rooms, and TypeScript contract generation for Go.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#fbfbfa",
+	"theme_color": "#224dc9",
+	"icons": [
+		{
+			"src": "/favicon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any"
+		}
+	]
+}
