@@ -6,18 +6,16 @@ order: 4
 
 Use `Listen` when opsocket should own the HTTP server. If your application already has a Fiber v2 router, [attach to Fiber instead](/docs/getting-started/attach-to-fiber/).
 
-## Use a local opsocket checkout
+## Install opsocket
 
-This example requires Go 1.25+ and an opsocket checkout that includes `New`, `DefaultConfig`, `Register`, `Listen`, and fluent event publishing. The `v0.1.0` tag does not have those APIs. In a new directory outside the checkout, point your example module at the local directory containing opsocket's `go.mod`:
+This example requires Go 1.25+ and opsocket v0.2.0 or newer. `New`, `DefaultConfig`, `Register`, `Listen`, and fluent event publishing are not in v0.1.0. In a new directory, create a module and add the dependency:
 
 ```bash
 mkdir basic-demo
 cd basic-demo
 go mod init example.com/basic-demo
-go mod edit -replace=github.com/onlyin32bit/opsocket=/absolute/path/to/opsocket
+go get github.com/onlyin32bit/opsocket@v0.2.0
 ```
-
-The replacement applies to this module only. It makes Go use the checkout instead of downloading opsocket from a tag.
 
 ## Register `Basic.Get` and `Basic.Set`
 

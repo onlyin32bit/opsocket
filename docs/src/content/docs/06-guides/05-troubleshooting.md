@@ -9,7 +9,7 @@ Start where the failure occurs: server startup, the HTTP upgrade, or a frame sen
 ## The server does not start
 
 - **`Listen` requires `Config.Authenticate` or explicit `Config.AllowAnonymous`.** `DefaultConfig()` sets the default path but does not enable anonymous connections. Set `Authenticate` before calling `New`, or set `AllowAnonymous: true` only if the route is intentionally public. See [Run a Standalone Server](/docs/getting-started/standalone-server/).
-- **`New`, `Listen`, or `NewEvent` is undefined.** These APIs are in the current checkout, not `v0.1.0`. Check which `github.com/onlyin32bit/opsocket` version your Go module resolves. For the tag, use `NewSocket`, register with `RegisterRequestController`, and [attach to Fiber](/docs/getting-started/attach-to-fiber/).
+- **`New`, `Listen`, or `NewEvent` is undefined.** These APIs were added in v0.2.0. Check which `github.com/onlyin32bit/opsocket` version your Go module resolves, and run `go get github.com/onlyin32bit/opsocket@v0.2.0` to upgrade. If you stay on v0.1.0, use `NewSocket`, register with `RegisterRequestController`, and [attach to Fiber](/docs/getting-started/attach-to-fiber/).
 
 ## The upgrade does not return 101
 

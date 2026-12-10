@@ -74,18 +74,13 @@
 
 <svelte:head>
 	<title>WebSocket Operations and Live Events for Go | opsocket</title>
-	<meta
-		name="description"
-		content="Documentation and Wire Protocol v1 reference for opsocket: named request/response operations, rooms, heartbeats, bounded write queues, and TypeScript contract generation for Go + Fiber v2."
-	/>
+	<meta name="description" content={data.description} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="opsocket" />
 	<meta property="og:title" content="WebSocket Operations and Live Events for Go | opsocket" />
-	<meta
-		property="og:description"
-		content="Named request/response operations, rooms, heartbeats, bounded write queues, and Go-to-TypeScript contract generation for Fiber v2."
-	/>
+	<meta property="og:description" content={data.description} />
 	<meta name="twitter:card" content="summary" />
+	{@html data.softwareMetadata}
 </svelte:head>
 
 <TopBar onOpenSearch={search.open} />

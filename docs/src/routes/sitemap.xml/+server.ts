@@ -1,4 +1,5 @@
 import { getAllDocSlugs } from '$lib/docs/content.server';
+import { getSiteOrigin } from '$lib/site.server';
 import type { RequestHandler } from './$types';
 
 export const prerender = true;
@@ -14,8 +15,7 @@ const LEGAL_PATHS = [
 ];
 
 export const GET: RequestHandler = () => {
-	// The docs are served from the origin root, even if SITE_URL includes a path.
-	const origin = new URL(process.env.SITE_URL ?? 'https://onlyin32bit.github.io').origin;
+	const origin = getSiteOrigin();
 
 	const paths = [
 		'/',
@@ -23,9 +23,9 @@ export const GET: RequestHandler = () => {
 		...LEGAL_PATHS
 	];
 
-	const urls = paths
-		.map((pathname) => `\t<url>\n\t\t<loc>${origin}${pathname}</loc>\n\t</url>`)
-		.join('\n');
+	const urls = origin
+		? paths.map((pathname) => `\t<url>\n\t\t<loc>${origin}${pathname}</loc>\n\t</url>`).join('\n')
+		: '';
 
 	const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 

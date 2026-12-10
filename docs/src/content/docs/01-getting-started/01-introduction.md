@@ -27,6 +27,12 @@ opsocket matches replies to request IDs and handles JSON decoding, structured er
 
 The TypeScript generator reads request and reply types from the registered controllers. Event payloads are listed separately in `TypeScriptSchema.Events`. The output is a set of types, not a WebSocket client or a runtime validator.
 
+### When opsocket fits
+
+Use it when a Go service needs both named calls and server-pushed updates over one connection. For example, an editor can call `Board.Increment` while viewers of the same scoreboard receive a `board.updated` event. If the frontend is written in TypeScript, generate the request, reply, and event types from the server's Go types.
+
+The browser uses the standard `WebSocket` API with [opsocket's JSON wire protocol](/docs/wire-protocol/envelopes-and-opcodes/); it is not a Socket.IO endpoint. If you need durable replay or room fan-out across multiple server processes, supply that behavior in your app or use a system that provides it.
+
 ## Architecture at a glance
 
 1. **Connect.** After the HTTP upgrade, the server sends a greeting with the wire version and a client ID for that connection.

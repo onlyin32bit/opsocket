@@ -19,6 +19,7 @@
 			<a class="quiet-link" href="/docs/project/roadmap/">Roadmap</a>
 			<a class="quiet-link" href="/legal/">Legal &amp; Trust</a>
 			<a class="quiet-link" href="/sitemap.xml">Sitemap</a>
+			<a class="quiet-link" href="/llms.txt">Agent index</a>
 		</nav>
 	</div>
 </footer>

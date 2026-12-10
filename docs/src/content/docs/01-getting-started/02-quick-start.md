@@ -8,7 +8,7 @@ order: 2
 
 - **Go 1.25+**. The standalone example does not need to import Fiber.
 
-This page runs the Hello example from the current checkout. Its standalone startup and fluent event APIs are newer than the `v0.1.0` tag. If you want to use this code in a separate Go module, [point that module at your checkout](/docs/getting-started/standalone-server/#use-a-local-opsocket-checkout).
+This page runs the Hello example from an opsocket checkout. To use the same API in your own Go module, [install v0.2.0 or newer](/docs/getting-started/standalone-server/#install-opsocket).
 
 ## 1. Register a controller and start the server
 

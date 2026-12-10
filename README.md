@@ -1,10 +1,10 @@
 # opsocket
 
-`opsocket` gives Go services named request/response operations and live events over the same WebSocket. Register Go handlers once, then generate the TypeScript types for their inputs, outputs, and events. The library handles request IDs, structured errors, rooms, heartbeats, and bounded write queues.
+`opsocket` is an Apache-2.0 Go library for typed WebSocket RPC and live events. Call named Go operations and broadcast updates over the same connection. Generate TypeScript request, reply, and event types from the server's Go types.
 
 opsocket requires Go 1.25 or newer. Start a standalone server with `New`, `Register`, and `Listen`, or attach to an existing Fiber v2 app. Room membership lives in one server process. The TypeScript generator emits types, not a client runtime; the browser code in [`e2e/`](e2e/) is a test fixture.
 
-Once a tagged release is available, add it to a Go module with `go get github.com/onlyin32bit/opsocket@latest`.
+Install the tagged module with `go get github.com/onlyin32bit/opsocket@latest`. See the [Go package reference](https://pkg.go.dev/github.com/onlyin32bit/opsocket) and [runnable examples](examples/README.md).
 
 ## Quick start
 
@@ -83,7 +83,7 @@ This installs the pinned browser test dependencies and Chromium, runs the Go rac
 
 ## Release status
 
-This checkout is preparing for an initial release. See the [changelog](CHANGELOG.md) for the current scope and the [security policy](SECURITY.md) for private reporting.
+The latest release is `v0.2.0`. It adds standalone startup and fluent event publishing; `v0.1.0` has neither. See the [tags](https://github.com/onlyin32bit/opsocket/tags) for published module versions, the [changelog](CHANGELOG.md) for changes, and the [security policy](SECURITY.md) for private reporting.
 
 ## License
 

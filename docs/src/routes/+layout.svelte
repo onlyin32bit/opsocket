@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { page } from '$app/state';
 	import SearchModal from '$lib/components/SearchModal.svelte';
 	import { setContext } from 'svelte';
 	import type { Snippet } from 'svelte';
@@ -11,6 +12,9 @@
 	}
 
 	let { data, children }: Props = $props();
+	const canonicalUrl = $derived(
+		data?.siteOrigin && page.status === 200 ? `${data.siteOrigin}${page.url.pathname}` : null
+	);
 
 	let searchOpen = $state(false);
 
@@ -44,6 +48,13 @@
 		}
 	}
 </script>
+
+<svelte:head>
+	{#if canonicalUrl}
+		<link rel="canonical" href={canonicalUrl} />
+		<meta property="og:url" content={canonicalUrl} />
+	{/if}
+</svelte:head>
 
 <svelte:window onkeydown={handleGlobalKeydown} />
 

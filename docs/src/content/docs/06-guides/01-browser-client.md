@@ -4,7 +4,7 @@ description: Connect to the Hello example with the browser WebSocket API, match 
 order: 1
 ---
 
-Use the browser's built-in `WebSocket` to call `Hello.Say` and listen for `hello.greeted`. There are no JavaScript dependencies. This walkthrough runs the Hello example from the current checkout, which uses the standalone Go API added after `v0.1.0`.
+Use the browser's built-in `WebSocket` to call `Hello.Say` and listen for `hello.greeted`. There are no JavaScript dependencies. This walkthrough runs the Hello example from an opsocket checkout, which uses the standalone Go API added in v0.2.0.
 
 ## Start the example
 

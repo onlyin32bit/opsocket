@@ -1,4 +1,5 @@
 import { renderMarkdown } from '$lib/docs/markdown';
+import { getSoftwareMetadata, project } from '$lib/site.server';
 import type { PageServerLoad } from './$types';
 
 const QUICKSTART_SNIPPET = `\`\`\`go title="examples/hello/main.go (excerpt)"
@@ -19,6 +20,8 @@ if *generate {
 export const load: PageServerLoad = async () => {
 	const { html } = await renderMarkdown(QUICKSTART_SNIPPET);
 	return {
-		quickstartHtml: html
+		quickstartHtml: html,
+		description: project.description,
+		softwareMetadata: getSoftwareMetadata()
 	};
 };

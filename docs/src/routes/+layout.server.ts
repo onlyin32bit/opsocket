@@ -1,4 +1,5 @@
 import { getFirstDocSlug, getSearchIndex, getSidebarSections } from '$lib/docs/content.server';
+import { getSiteOrigin } from '$lib/site.server';
 import type { LayoutServerLoad } from './$types';
 
 export const prerender = true;
@@ -13,6 +14,7 @@ export const load: LayoutServerLoad = async () => {
 	return {
 		sections,
 		searchIndex,
+		siteOrigin: getSiteOrigin(),
 		firstDocSlug: getFirstDocSlug()
 	};
 };

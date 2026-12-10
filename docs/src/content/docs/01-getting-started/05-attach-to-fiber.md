@@ -8,14 +8,12 @@ If your app already uses Fiber v2, mount the WebSocket route on its router and k
 
 ## Mount `/ws` alongside an HTTP route
 
-This example uses `NewSocket` and `RegisterRequestController`, which work both in the current checkout and in `v0.1.0`. To try it outside an existing app, initialize a module and install the tagged dependency:
+This example uses `NewSocket` and `RegisterRequestController`, which work in v0.1.0 and newer. To try it outside an existing app, initialize a module and install opsocket:
 
 ```bash
 go mod init example.com/fiber-demo
-go get github.com/onlyin32bit/opsocket@v0.1.0
+go get github.com/onlyin32bit/opsocket@v0.2.0
 ```
-
-Or use the [local module replacement](/docs/getting-started/standalone-server/#use-a-local-opsocket-checkout) to run it against your checkout.
 
 ```go title="main.go"
 package main

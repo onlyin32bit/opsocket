@@ -4,7 +4,7 @@ description: Send events from a Go operation to the caller, a connection, a room
 order: 2
 ---
 
-Use `ctx.Event(...).Publish()` inside an operation when the server needs to push an update separately from the operation reply. The fluent API shown here is available in the current checkout, not in `v0.1.0`. If you're using that tag, see the direct emitters in [Events & Rooms](/docs/core-concepts/events-and-rooms/).
+Use `ctx.Event(...).Publish()` inside an operation when the server needs to push an update separately from the operation reply. The fluent API shown here was added in v0.2.0. If you're on v0.1.0, see the direct emitters in [Events & Rooms](/docs/core-concepts/events-and-rooms/).
 
 ## Publish a map payload
 

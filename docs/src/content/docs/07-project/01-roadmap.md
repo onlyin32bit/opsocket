@@ -1,22 +1,21 @@
 ---
 title: Roadmap
-description: Plans for v0.2, the next server and TypeScript improvements, and ideas opsocket is exploring.
+description: What shipped in v0.2.0, the next server and TypeScript improvements, and ideas opsocket is exploring.
 order: 1
 ---
 
 This is the current plan, not a release calendar. See the [changelog](https://github.com/onlyin32bit/opsocket/blob/main/CHANGELOG.md) for release notes and the [getting-started guides](/docs/getting-started/introduction/) for what you can use today.
 
-## Next release
+## Released in v0.2.0
 
-The target for **v0.2** is to release the standalone `New → Register → Listen` workflow and fluent event publishing. Both are available in the current checkout and are newer than the `v0.1.0` tag.
+[v0.2.0](https://github.com/onlyin32bit/opsocket/releases/tag/v0.2.0) added the standalone `New → Register → Listen` workflow and fluent event publishing. Existing Fiber attachment, emitters, and the wire format are unchanged.
 
-- Ship [`New`, `Register`, and `Listen`](/docs/getting-started/standalone-server/) as the short path for a standalone server. Keep the existing [Fiber attachment path](/docs/getting-started/attach-to-fiber/) for apps that already own their server.
-- Ship [fluent event publishing](/docs/guides/publish-events/) with typed or map payloads and explicit recipients. Keep the existing emitters and wire format compatible.
-- Verify that the quick start, runnable examples, and TypeScript generation work against the release tag without a local module replacement.
+- [`New`, `Register`, and `Listen`](/docs/getting-started/standalone-server/) are the short path for a standalone server. The [Fiber attachment path](/docs/getting-started/attach-to-fiber/) remains for apps that already own their server.
+- [Fluent event publishing](/docs/guides/publish-events/) supports typed or map payloads and explicit recipients.
 
 ## After that
 
-Graceful shutdown and the optional TypeScript client are the first priorities after v0.2. The other items are planned follow-ups, without release dates.
+Graceful shutdown and the optional TypeScript client are the first priorities after v0.2.0. The other items are planned follow-ups, without release dates.
 
 - **Graceful standalone shutdown.** Stop accepting new connections, give queued writes a bounded chance to finish, and close live sockets. Document what happens when the deadline expires. Shutdown would not acknowledge delivery.
 - **Optional TypeScript client.** Add a small `call()` and `on()` API that uses the generated contracts. Handle request IDs, timeouts, and pending calls on close. Raw WebSockets and generated types would still work on their own.
