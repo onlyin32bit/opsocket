@@ -33,7 +33,7 @@ export const GET: RequestHandler = () => {
 		const entries = slugs.map((slug) => {
 			const doc = docs.get(slug);
 			if (!doc) throw new Error(`Missing documentation for llms.txt: ${slug}`);
-			return `- [${doc.title}](${origin}/docs/${doc.slug}/): ${doc.description}`;
+			return `- [${doc.title}](${origin}/docs/${doc.slug}.md): ${doc.description}`;
 		});
 		return `## ${title}\n\n${entries.join('\n')}`;
 	});

@@ -34,6 +34,7 @@
 		<meta name="description" content={doc.meta.description} />
 		<meta property="og:description" content={doc.meta.description} />
 	{/if}
+	<link rel="alternate" type="text/markdown" href={`/docs/${doc.meta.slug}.md`} />
 	<meta property="og:type" content="article" />
 	<meta property="og:site_name" content="opsocket" />
 	<meta property="og:title" content={`${doc.meta.title} | opsocket docs`} />

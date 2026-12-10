@@ -104,6 +104,11 @@ export function getAllDocs(): DocMeta[] {
 	return records.map((r) => r.meta);
 }
 
+export function getDocMarkdown(slug: string): { meta: DocMeta; body: string } | null {
+	const record = recordBySlug.get(slug.replace(/^\/+|\/+$/g, ''));
+	return record ? { meta: record.meta, body: record.body.trim() } : null;
+}
+
 export function getAllDocSlugs(): string[] {
 	return records.map((r) => r.meta.slug);
 }
