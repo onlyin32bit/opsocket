@@ -83,3 +83,114 @@ func TestWriteTypeScriptReportsInitialWriteFailure(t *testing.T) {
 		t.Fatalf("WriteTypeScript error = %v, want %v", err, io.ErrClosedPipe)
 	}
 }
+
+type declaredUsersUpdated generatedUser
+
+func (declaredUsersUpdated) Name() string { return "users.updated" }
+func (e declaredUsersUpdated) Json() generatedUser {
+	return generatedUser(e)
+}
+
+type declaredUsersRemoved struct{ id string }
+
+func (*declaredUsersRemoved) Name() string   { return "users.removed" }
+func (e *declaredUsersRemoved) Json() string { return e.id }
+
+func TestWriteTypeScriptDeclaredEventsMatchSampleMap(t *testing.T) {
+	s := NewSocket()
+	if err := s.RegisterRequestController("Users", &generatedController{}); err != nil {
+		t.Fatal(err)
+	}
+	aliases := map[string]any{"User": generatedUser{}, "Role": generatedRole("")}
+	enums := map[string][]string{"Role": {"viewer", "editor"}}
+
+	var fromMap, fromTypes strings.Builder
+	if err := s.WriteTypeScript(&fromMap, TypeScriptSchema{
+		Aliases: aliases, Enums: enums,
+		Events: map[string]any{"users.updated": generatedUser{}, "users.removed": ""},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WriteTypeScript(&fromTypes, TypeScriptSchema{
+		Aliases: aliases, Enums: enums,
+		EventTypes: []EventDeclaration{declaredUsersUpdated{}, &declaredUsersRemoved{}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if fromTypes.String() != fromMap.String() {
+		t.Fatalf("declared events changed the contract:\n%s\nwant:\n%s", fromTypes.String(), fromMap.String())
+	}
+
+	// The same types publish through TypedEvent without repeating name or payload.
+	if got := TypedEvent[generatedUser](declaredUsersUpdated{}).Name(); got != "users.updated" {
+		t.Fatalf("TypedEvent name = %q", got)
+	}
+}
+
+func TestWriteTypeScriptMixesDeclaredAndSampleEvents(t *testing.T) {
+	var out strings.Builder
+	err := NewSocket().WriteTypeScript(&out, TypeScriptSchema{
+		Events:     map[string]any{"users.removed": ""},
+		EventTypes: []EventDeclaration{declaredUsersUpdated{}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"export type UsersRemovedEvent = string;", "'users.updated': UsersUpdatedEvent;"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("contract is missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
+type emptyNameEvent struct{}
+
+func (emptyNameEvent) Name() string { return "" }
+func (emptyNameEvent) Json() string { return "" }
+
+type untypedPayloadEvent struct{}
+
+func (untypedPayloadEvent) Name() string { return "untyped.payload" }
+func (untypedPayloadEvent) Json() any    { return "" }
+
+type noJSONEvent struct{}
+
+func (noJSONEvent) Name() string { return "no.json" }
+
+type panickingNameEvent struct{}
+
+func (panickingNameEvent) Name() string { panic("depends on state") }
+func (panickingNameEvent) Json() string { return "" }
+
+func TestWriteTypeScriptRejectsInvalidEventDeclarations(t *testing.T) {
+	var nilPointer *declaredUsersRemoved
+	tests := []struct {
+		name   string
+		schema TypeScriptSchema
+		want   string
+	}{
+		{"nil", TypeScriptSchema{EventTypes: []EventDeclaration{nil}}, "must not be nil"},
+		{"nil pointer", TypeScriptSchema{EventTypes: []EventDeclaration{nilPointer}}, "must not be nil"},
+		{"empty name", TypeScriptSchema{EventTypes: []EventDeclaration{emptyNameEvent{}}}, "Name must not be empty"},
+		{"untyped payload", TypeScriptSchema{EventTypes: []EventDeclaration{untypedPayloadEvent{}}}, "return a concrete type"},
+		{"missing Json", TypeScriptSchema{EventTypes: []EventDeclaration{noJSONEvent{}}}, "Json must take no arguments"},
+		{"panicking Name", TypeScriptSchema{EventTypes: []EventDeclaration{panickingNameEvent{}}}, "Name panicked"},
+		{"repeated declaration", TypeScriptSchema{EventTypes: []EventDeclaration{declaredUsersUpdated{}, declaredUsersUpdated{}}}, `"users.updated" is declared more than once`},
+		{"also in sample map", TypeScriptSchema{
+			Events:     map[string]any{"users.updated": ""},
+			EventTypes: []EventDeclaration{declaredUsersUpdated{}},
+		}, `"users.updated" is declared more than once`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			err := NewSocket().WriteTypeScript(&out, tt.schema)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("WriteTypeScript error = %v, want text %q", err, tt.want)
+			}
+			if out.Len() != 0 {
+				t.Fatalf("WriteTypeScript wrote output despite the error:\n%s", out.String())
+			}
+		})
+	}
+}

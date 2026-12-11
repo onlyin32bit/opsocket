@@ -113,10 +113,15 @@ func (s *Socket) HandleRequest(ctx *Ctx, req protocol.RequestPayload)
 func (s *Socket) WriteTypeScript(w io.Writer, schema TypeScriptSchema) error
 
 type TypeScriptSchema struct {
-	Events  map[string]any
-	Aliases map[string]any
-	Enums   map[string][]string
+	Events     map[string]any
+	EventTypes []EventDeclaration // since v0.3.0
+	Aliases    map[string]any
+	Enums      map[string][]string
 }
+
+type EventDeclaration interface{ Name() string } // since v0.3.0
 ```
+
+`Events` maps an event name to a sample payload. `EventTypes` takes values whose type has `Name()` and a `Json()` method with a concrete return type, so the name and payload are declared once. A name may appear in only one of the two fields.
 
 `HandleRequest` is exported so unit tests can exercise registered controllers and middleware directly without opening a network listener.

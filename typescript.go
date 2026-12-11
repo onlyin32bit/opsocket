@@ -3,6 +3,7 @@ package opsocket
 import (
 	"encoding"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"reflect"
@@ -11,10 +12,68 @@ import (
 	"unicode"
 )
 
+// EventDeclaration is an event type that names itself. WriteTypeScript calls
+// Name on the value you pass, so Name must not depend on its fields. The
+// payload type comes from the return type of the value's Json method, which
+// must be a concrete type rather than any. The same type can then be published
+// with TypedEvent without repeating its name or payload in the schema.
+type EventDeclaration interface {
+	Name() string
+}
+
 type TypeScriptSchema struct {
-	Events  map[string]any
-	Aliases map[string]any
-	Enums   map[string][]string
+	// Events maps an event name to a sample payload value. Use EventTypes
+	// instead to avoid writing the name twice.
+	Events map[string]any
+	// EventTypes declares events by their Name and Json methods. A name may
+	// appear in only one of Events and EventTypes.
+	EventTypes []EventDeclaration
+	Aliases    map[string]any
+	Enums      map[string][]string
+}
+
+func eventPayloads(schema TypeScriptSchema) (map[string]reflect.Type, error) {
+	payloads := make(map[string]reflect.Type, len(schema.Events)+len(schema.EventTypes))
+	for name, sample := range schema.Events {
+		payloads[name] = reflect.TypeOf(sample)
+	}
+	for _, declaration := range schema.EventTypes {
+		name, payload, err := declaredEvent(declaration)
+		if err != nil {
+			return nil, err
+		}
+		if _, exists := payloads[name]; exists {
+			return nil, fmt.Errorf("opsocket: TypeScript event %q is declared more than once", name)
+		}
+		payloads[name] = payload
+	}
+	return payloads, nil
+}
+
+func declaredEvent(declaration EventDeclaration) (name string, payload reflect.Type, err error) {
+	if isNilEvent(declaration) {
+		return "", nil, errors.New("opsocket: TypeScript event declaration must not be nil")
+	}
+	typ := reflect.TypeOf(declaration)
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			name, payload = "", nil
+			err = fmt.Errorf("opsocket: TypeScript event declaration %s: Name panicked on the value you passed: %v", typ, recovered)
+		}
+	}()
+	name = declaration.Name()
+	if name == "" {
+		return "", nil, fmt.Errorf("opsocket: TypeScript event declaration %s: Name must not be empty", typ)
+	}
+	method, ok := typ.MethodByName("Json")
+	if !ok || method.Type.NumIn() != 1 || method.Type.NumOut() != 1 {
+		return "", nil, fmt.Errorf("opsocket: TypeScript event declaration %s: Json must take no arguments and return one payload type", typ)
+	}
+	payload = method.Type.Out(0)
+	if payload.Kind() == reflect.Interface {
+		return "", nil, fmt.Errorf("opsocket: TypeScript event declaration %s: Json returns %s, so the payload type is unknown; return a concrete type", typ, payload)
+	}
+	return name, payload, nil
 }
 
 // WriteTypeScript generates the browser operation contract from the same
@@ -64,13 +123,17 @@ func (s *Socket) WriteTypeScript(w io.Writer, schema TypeScriptSchema) error {
 		fmt.Fprintf(&out, "export type %sRequest = %s;\n", base, request)
 		fmt.Fprintf(&out, "export type %sResponse = %s;\n\n", base, response)
 	}
-	eventNames := make([]string, 0, len(schema.Events))
-	for name := range schema.Events {
+	eventPayloadTypes, err := eventPayloads(schema)
+	if err != nil {
+		return err
+	}
+	eventNames := make([]string, 0, len(eventPayloadTypes))
+	for name := range eventPayloadTypes {
 		eventNames = append(eventNames, name)
 	}
 	sort.Strings(eventNames)
 	for _, event := range eventNames {
-		definition, err := renderer.render(reflect.TypeOf(schema.Events[event]), false)
+		definition, err := renderer.render(eventPayloadTypes[event], false)
 		if err != nil {
 			return fmt.Errorf("opsocket: TypeScript event %q: %w", event, err)
 		}
@@ -86,7 +149,7 @@ func (s *Socket) WriteTypeScript(w io.Writer, schema TypeScriptSchema) error {
 		fmt.Fprintf(&out, "\t'%s': %sEvent;\n", event, exportedName(event))
 	}
 	fmt.Fprintln(&out, "}")
-	_, err := io.WriteString(w, out.String())
+	_, err = io.WriteString(w, out.String())
 	return err
 }
 

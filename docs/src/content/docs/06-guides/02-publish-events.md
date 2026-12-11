@@ -53,4 +53,14 @@ func publishScore(ctx *opsocket.Ctx, total int) error {
 }
 ```
 
-The adapter makes `Json() scorePayload` usable where `opsocket.Event` requires `Json() any`. It does not register the event for TypeScript generation. Add `"score.changed": scorePayload{}` under `TypeScriptSchema.Events` when you [generate the client contract](/docs/typescript/contract-generation/).
+The adapter makes `Json() scorePayload` usable where `opsocket.Event` requires `Json() any`.
+
+The same type can also feed the [generated TypeScript contract](/docs/typescript/contract-generation/), so the event name and payload are written once. This was added in v0.3.0:
+
+```go
+opsocket.TypeScriptSchema{
+	EventTypes: []opsocket.EventDeclaration{scoreChanged{}},
+}
+```
+
+`WriteTypeScript` calls `Name()` on the zero value you pass and reads the payload type from the return type of `Json()`. So `Name()` must return a constant that does not depend on the struct's fields, and `Json()` must return a concrete type, not `any`. Generation fails with an error otherwise. If you use the same name in `TypeScriptSchema.Events`, generation fails instead of picking one.

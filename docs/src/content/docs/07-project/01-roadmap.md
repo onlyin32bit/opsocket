@@ -15,12 +15,12 @@ This is the current plan, not a release calendar. See the [changelog](https://gi
 
 ## After that
 
-Graceful shutdown and the optional TypeScript client are the first priorities after v0.2.0. The other items are planned follow-ups, without release dates.
+Graceful shutdown and the optional TypeScript client are the first priorities after v0.3.0. The other items are planned follow-ups, without release dates.
 
 - **Graceful standalone shutdown.** Stop accepting new connections, give queued writes a bounded chance to finish, and close live sockets. Document what happens when the deadline expires. Shutdown would not acknowledge delivery.
 - **Optional TypeScript client.** Add a small `call()` and `on()` API that uses the generated contracts. Handle request IDs, timeouts, and pending calls on close. Raw WebSockets and generated types would still work on their own.
 - **Reconnect support.** Add backoff and a hook to resubscribe and fetch a snapshot. The application decides how to restore its state. The client would not retry mutations automatically or replay missed messages.
-- **Declare typed events once.** Let a named event definition supply both the Go payload type and its TypeScript contract entry. Keep `NewEvent` with a map for one-off events.
+- **Declare typed events once.** `EventTypes` in v0.3.0 takes a type with `Name()` and a concrete `Json()` return type. Still to do: register events on the socket so the generator reads them like controllers, and an opt-in check that publishing an undeclared event is an error. Keep `NewEvent` with a map for one-off events.
 - **Go testing helper.** Make it easier to test operation replies, event order, and which clients receive each event without rebuilding the same WebSocket test setup in every app.
 - **Operational visibility.** Provide signals for failed upgrades, slow operations, and queue overflow disconnects without requiring a specific metrics stack.
 

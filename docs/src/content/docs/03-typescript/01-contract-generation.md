@@ -93,6 +93,7 @@ Operation and event names are converted to PascalCase type names (`Board.Increme
 ## Aliases, enums, and recursive types
 
 - **`TypeScriptSchema.Aliases`:** Register a named type once so every referencing request, response, or event emits the alias name instead of repeating an inline object literal.
+- **`TypeScriptSchema.EventTypes`:** Since v0.3.0, list event types that have `Name()` and a `Json()` method with a concrete return type instead of repeating the name and a sample payload in `Events`. See [Use a typed payload](/docs/guides/publish-events/#use-a-typed-payload).
 - **Recursive types:** Self-referential Go types (like a tree node) **require** an entry in `Aliases`; otherwise `WriteTypeScript` returns an error (`recursive type ... needs a TypeScript alias`) instead of recursing infinitely.
 - **`TypeScriptSchema.Enums`:** Combine an alias name in `Aliases` with allowed string values in `Enums` to emit a string literal union (e.g. `'viewer' | 'editor' | 'admin'`).
 - **Fail-fast validation:** Unsupported JSON types (channels, functions, complex numbers, maps with struct keys that do not implement `encoding.TextMarshaler`) cause `WriteTypeScript` to fail with `*json.UnsupportedTypeError` rather than silently emitting broken types.

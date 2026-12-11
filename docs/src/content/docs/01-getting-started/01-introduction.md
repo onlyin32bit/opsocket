@@ -25,7 +25,7 @@ The repository also includes runnable [Hello, Rooms, and Scoreboard examples](/d
 
 opsocket matches replies to request IDs and handles JSON decoding, structured errors, and outgoing queues. Your app still owns its state, authentication policy, and permissions. Assign permissions in handlers; joining a room only tells the server which events a connection should receive.
 
-The TypeScript generator reads request and reply types from the registered controllers. Event payloads are listed separately in `TypeScriptSchema.Events`. The output is a set of types, not a WebSocket client or a runtime validator.
+The TypeScript generator reads request and reply types from the registered controllers. Event payloads are listed separately in `TypeScriptSchema`. The output is a set of types, not a WebSocket client or a runtime validator.
 
 ### When opsocket fits
 
