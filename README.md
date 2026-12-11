@@ -67,7 +67,7 @@ type SayResponse = OpsocketOperations['Hello.Say']['response'];
 type Greeted = OpsocketEvents['hello.greeted'];
 ```
 
-In your own app, register a pointer to a controller with methods of the form `Method(*opsocket.Ctx, Request) (Response, error)` or `Method(*opsocket.Ctx, Request) error`. The namespace and method form the operation name. Pass the event payload types to `WriteTypeScript` via `TypeScriptSchema.Events`.
+In your own app, register a pointer to a controller with methods of the form `Method(*opsocket.Ctx, Request) (Response, error)` or `Method(*opsocket.Ctx, Request) error`. The namespace and method form the operation name. Pass the event payload types to `WriteTypeScript` via `TypeScriptSchema.Events`. Since v0.3.0, `TypeScriptSchema.EventTypes` can take event types that declare their own name.
 
 The standalone hello example opts into anonymous connections. For a restricted standalone endpoint, set `Config.Authenticate` and leave `AllowAnonymous` false. `Listen` refuses to start unless you choose one of those two options. Check operation permissions in the handlers. See the [wire protocol](PROTOCOL.md) for frame shapes, delivery and reconnect behavior, and what the TypeScript generator supports.
 
@@ -83,7 +83,7 @@ This installs the pinned browser test dependencies and Chromium, runs the Go rac
 
 ## Release status
 
-The latest release is `v0.2.0`. It adds standalone startup and fluent event publishing; `v0.1.0` has neither. See the [tags](https://github.com/onlyin32bit/opsocket/tags) for published module versions, the [changelog](CHANGELOG.md) for changes, and the [security policy](SECURITY.md) for private reporting.
+The latest release is `v0.3.0`. Standalone startup and fluent event publishing arrived in `v0.2.0`, and `v0.1.0` has neither. See the [tags](https://github.com/onlyin32bit/opsocket/tags) for published module versions, the [changelog](CHANGELOG.md) for changes, and the [security policy](SECURITY.md) for private reporting.
 
 ## License
 

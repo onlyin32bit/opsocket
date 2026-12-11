@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0
+
+- Declare an event's TypeScript contract from the type that owns its name. `TypeScriptSchema.EventTypes` reads `Name()` and the concrete return type of `Json()`, so the name and payload aren't repeated in `TypeScriptSchema.Events`.
+
 ## v0.2.0
 
 - Start a standalone WebSocket server with `New`, `Register`, and `Listen`. `DefaultConfig` mounts `/ws` and requires authentication unless anonymous connections are explicitly enabled.
